@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07150e">
+  <meta name="description" content="بلنتيات سلطان مشعل ضد فيصل متعب — لعبة ركلات ترجيح عربية.">
+  <title>بلنتيات | سلطان ضد فيصل</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07150e;--panel:#10281b;--ink:#f2f7ef;--muted:#bad0bf;--gold:#ffd23f;--green:#21864a}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#173d2b 0,#07150e 68%);color:var(--ink);font-family:Tahoma,Arial,sans-serif;text-align:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom))}
+    main{width:min(100%,480px);margin:auto}
+    h1{font-size:clamp(1.45rem,6vw,2rem);margin:7px 0 2px}
+    .subtitle{margin:0 0 12px;color:var(--muted);font-size:.93rem}
+    .score{display:flex;justify-content:center;align-items:center;gap:12px;background:#10281b;border:1px solid #31573e;border-radius:14px;padding:9px 12px;margin:0 auto 10px;font-size:1rem}
+    .score strong{color:var(--gold);font-size:1.13rem}
+    .stage{position:relative;overflow:hidden;border:2px solid #527159;border-radius:18px;background:#0a1a2a;box-shadow:0 18px 48px #0008}
+    canvas{display:block;width:100%;height:auto;aspect-ratio:3/4;touch-action:manipulation;cursor:crosshair}
+    .message{min-height:3rem;padding:10px 4px 5px;font-size:1.35rem;font-weight:bold}
+    .hint{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+    button{width:100%;border:0;border-radius:13px;background:var(--gold);color:#142417;padding:12px 16px;font:700 1.2rem Tahoma,Arial,sans-serif;cursor:pointer;box-shadow:0 4px 0 #b18a12}
+    button:active{transform:translateY(2px);box-shadow:0 2px 0 #b18a12}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+<main>
+  <h1>سلطان مشعل ضد فيصل متعب</h1>
+  <p class="subtitle">ليلة الحسم — خمس ركلات ترجيح</p>
+  <div class="score" aria-live="polite"><span>أهداف سلطان <strong id="goals">0</strong></span><span aria-hidden="true">|</span><span>صدات فيصل <strong id="saves">0</strong></span><span aria-hidden="true">|</span><span>الركلة <strong id="round">1/5</strong></span></div>
+  <div class="stage"><canvas id="pitch" width="390" height="520" aria-label="اضغط داخل المرمى لتسديد ركلة الجزاء"></canvas></div>
+  <div id="message" class="message" aria-live="assertive">المس المرمى وسدّد!</div>
+  <p class="hint">وجّه تسديدتك بلمس المكان الذي تبي الكرة تروح له</p>
+  <button id="next" class="hidden" type="button">التسديدة الجاية</button>
+  <button id="again" class="hidden" type="button">العب من جديد</button>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById('pitch');
+  const ctx = canvas.getContext('2d');
+  const goalsEl = document.getElementById('goals');
+  const savesEl = document.getElementById('saves');
+  const roundEl = document.getElementById('round');
+  const message = document.getElementById('message');
+  const nextButton = document.getElementById('next');
+  const againButton = document.getElementById('again');
+  const W = canvas.width, H = canvas.height;
+  const goal = {x:48,y:98,w:294,h:160};
+  const keeperLines = ['يالمصروع','ياهطف','ياويلك على الرمث','انت جغبه'];
+  const goalLines = ['خظ يارجال','سلكت المره ذي'];
+  let goals=0, saves=0, shots=0, state='ready', kick=null, resultText='', cheer=false;
+
+  function reset(){goals=0;saves=0;shots=0;state='ready';kick=null;resultText='';cheer=false;updateScore();message.textContent='المس المرمى وسدّد!';nextButton.classList.add('hidden');againButton.classList.add('hidden');draw()}
+  function updateScore(){goalsEl.textContent=goals;savesEl.textContent=saves;roundEl.textContent=`${Math.min(shots+1,5)}/5`}
+  function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+  function draw(){
+    const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#07101f');sky.addColorStop(.55,'#142d37');sky.addColorStop(1,'#14552f');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+    // Stadium lights and crowd
+    for(let i=0;i<5;i++){ctx.fillStyle=['#d9b78c','#d35252','#eee','#5585d0','#d3ac39'][i];for(let x=8+i*78;x<W;x+=23){const y=65+(x%3)*3;ctx.beginPath();ctx.arc(x,y,3.2,0,Math.PI*2);ctx.fill()}}
+    ctx.fillStyle='#153341';ctx.fillRect(0,79,W,28);
+    for(let x=20;x<W;x+=70){ctx.fillStyle='#f7f4df';ctx.font='bold 10px Tahoma';ctx.textAlign='center';ctx.fillText('⚽ بلنتيات ⚽',x,97)}
+    // Pitch perspective and markings
+    ctx.fillStyle='#17693a';ctx.beginPath();ctx.moveTo(0,156);ctx.lineTo(W,156);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+    for(let i=0;i<6;i++){ctx.fillStyle=i%2?'#218044':'#1b753e';ctx.fillRect(0,160+i*62,W,62)}
+    ctx.strokeStyle='#d9efdd';ctx.lineWidth=2;ctx.globalAlpha=.72;ctx.beginPath();ctx.moveTo(9,326);ctx.lineTo(381,326);ctx.moveTo(42,258);ctx.lineTo(21,390);ctx.lineTo(369,390);ctx.lineTo(348,258);ctx.stroke();ctx.globalAlpha=1;
+    // Goal net
+    ctx.fillStyle='#172531';ctx.fillRect(goal.x,goal.y,goal.w,goal.h);ctx.strokeStyle='#e9eee8';ctx.lineWidth=7;ctx.strokeRect(goal.x,goal.y,goal.w,goal.h);
+    ctx.strokeStyle='#cbd7d1';ctx.lineWidth=1;ctx.globalAlpha=.35;
+    for(let x=goal.x+12;x<goal.x+goal.w;x+=18){ctx.beginPath();ctx.moveTo(x,goal.y+4);ctx.lineTo(x,goal.y+goal.h);ctx.stroke()}
+    for(let y=goal.y+12;y<goal.y+goal.h;y+=15){ctx.beginPath();ctx.moveTo(goal.x+4,y);ctx.lineTo(goal.x+goal.w,y);ctx.stroke()}ctx.globalAlpha=1;
+    // Sponsor boards
+    rounded(30,267,330,24,5,'#0c432c');ctx.fillStyle='#fff';ctx.font='bold 12px Tahoma';ctx.textAlign='center';ctx.fillText('⚽  لعيون خالي خالد  ⚽',W/2,284);
+    // Keeper, with a dive toward the save point
+    const elapsed=kick?Math.min(1,(performance.now()-kick.start)/850):0;
+    let keeperX=W/2,keeperY=goal.y+goal.h-15,lean=0;
+    if(kick){const p=elapsed*elapsed*(3-2*elapsed);keeperX=W/2+(kick.keeperX-W/2)*p;keeperY+=Math.abs(kick.keeperX-W/2)*.12*p;lean=(kick.keeperX-W/2)*.0015*p}
+    drawKeeper(keeperX,keeperY,lean);
+    // Ball moves from the penalty spot into the goal
+    const bx=kick?lerp(W/2,kick.x,elapsed):W/2;
+    const by=kick?lerp(410,kick.y,elapsed)-Math.sin(elapsed*Math.PI)*42:410;
+    drawBall(bx,by,kick?Math.max(.35,1-elapsed*.53):1);
+    if(state==='ready'){ctx.fillStyle='#fff';ctx.font='bold 15px Tahoma';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=6;ctx.fillText('اضغط داخل المرمى للتسديد',W/2,goal.y-14);ctx.shadowBlur=0}
+    if(state==='flying'&&elapsed>=1){finishKick()}
+    requestAnimationFrame(draw);
+  }
+  function lerp(a,b,p){return a+(b-a)*p}
+  function drawKeeper(x,y,lean){ctx.save();ctx.translate(x,y);ctx.rotate(lean);ctx.fillStyle='#18191c';ctx.fillRect(-18,10,14,39);ctx.fillRect(4,10,14,39);ctx.fillStyle='#f1f0eb';ctx.fillRect(-20,44,17,7);ctx.fillRect(4,44,17,7);ctx.fillStyle='#ef762e';ctx.beginPath();ctx.roundRect(-25,-40,50,54,10);ctx.fill();ctx.fillStyle='#bd8763';ctx.beginPath();ctx.arc(0,-53,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f3eee1';ctx.beginPath();ctx.arc(-37,-34,11,0,Math.PI*2);ctx.arc(37,-34,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ef762e';ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(-20,-29);ctx.lineTo(-37,-34);ctx.moveTo(20,-29);ctx.lineTo(37,-34);ctx.stroke();ctx.restore()}
+  function drawBall(x,y,scale){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(3,10,12,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.strokeStyle='#222';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#222';ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();for(let i=0;i<5;i++){const a=i*Math.PI*2/5;ctx.beginPath();ctx.arc(Math.cos(a)*7,Math.sin(a)*7,2,0,Math.PI*2);ctx.fill()}ctx.restore()}
+  function finishKick(){if(state!=='flying')return;state='result';shots++;if(kick.out){resultText='برا المرمى!';cheer=false}else if(kick.saved){saves++;resultText=keeperLines[(saves-1)%keeperLines.length];cheer=false}else{goals++;resultText=goalLines[(goals-1)%goalLines.length];cheer=true}message.textContent=resultText;updateScore();if(navigator.vibrate)navigator.vibrate(kick.saved?90:45);if(shots<5)nextButton.classList.remove('hidden');else{message.textContent+=goals>=3?' — فاز سلطان مشعل! 🏆':' — فاز فيصل متعب! 🧤';againButton.classList.remove('hidden')}}
+  canvas.addEventListener('pointerdown',event=>{if(state!=='ready')return;const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*W/rect.width,y=(event.clientY-rect.top)*H/rect.height;const nx=(x-goal.x)/goal.w,ny=(y-goal.y)/goal.h;const out=nx<0||nx>1||ny<0||ny>1;const safeX=Math.max(0,Math.min(1,nx)),safeY=Math.max(0,Math.min(1,ny));const tx=goal.x+safeX*goal.w,ty=goal.y+safeY*goal.h;const keeperX=goal.x+goal.w*(Math.random()<.5?.22:.78);const distance=Math.hypot((safeX-.5)*1.6,(safeY-.52)*1.3);const saveChance=Math.max(.16,.88-distance*.72);const saved=!out&&Math.random()<saveChance;const dpr=window.devicePixelRatio||1;void dpr;kick={x:out?Math.max(18,Math.min(W-18,x)):tx,y:out?Math.max(goal.y-35,Math.min(goal.y+goal.h+20,y)):ty,keeperX,saved,out,start:performance.now()};state='flying';message.textContent='';nextButton.classList.add('hidden')});
+  nextButton.addEventListener('click',()=>{if(state==='result'&&shots<5){state='ready';kick=null;message.textContent='المس المرمى وسدّد!';nextButton.classList.add('hidden');updateScore()}});
+  againButton.addEventListener('click',reset);
+  reset();
+})();
+</script>
+</body>
+</html>
